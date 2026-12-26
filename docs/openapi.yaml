@@ -1,0 +1,438 @@
+openapi: 3.0.3
+info:
+  title: Zimo Handwriting API
+  version: "1.0.0"
+  description: 手写识别与字符分割引擎的唯一对外接口。
+servers:
+  - url: http://127.0.0.1:8765
+    description: 本机默认地址
+paths:
+  /api/v1:
+    get:
+      summary: API 发现信息
+      operationId: discoverAPI
+      responses:
+        "200":
+          description: API 版本与接口列表
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DiscoveryEnvelope"
+  /api/v1/health:
+    get:
+      summary: 健康检查
+      operationId: health
+      responses:
+        "200":
+          description: 服务正常
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthEnvelope"
+  /api/v1/languages:
+    get:
+      summary: 获取支持的语言
+      operationId: listLanguages
+      responses:
+        "200":
+          description: 本地模型索引中的语言标签
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LanguageEnvelope"
+        "503":
+          $ref: "#/components/responses/EngineError"
+  /api/v1/recognitions:
+    post:
+      summary: 只做手写识别
+      operationId: recognize
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecognitionRequest"
+      responses:
+        "200":
+          description: 识别结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecognitionEnvelope"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "413":
+          $ref: "#/components/responses/ClientError"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/EngineError"
+  /api/v1/segmentations:
+    post:
+      summary: 识别并分割字符
+      description: 先完成识别，再返回 CTC 对齐和整笔字符分组。
+      operationId: segment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SegmentationRequest"
+      responses:
+        "200":
+          description: 识别与分割结果
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SegmentationEnvelope"
+        "400":
+          $ref: "#/components/responses/ClientError"
+        "413":
+          $ref: "#/components/responses/ClientError"
+        "415":
+          $ref: "#/components/responses/ClientError"
+        "503":
+          $ref: "#/components/responses/EngineError"
+components:
+  responses:
+    ClientError:
+      description: 请求格式或参数错误
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    EngineError:
+      description: 模型不可用或引擎执行失败
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+  schemas:
+    Stroke:
+      type: object
+      required: [x, y]
+      additionalProperties: false
+      properties:
+        x:
+          type: array
+          minItems: 1
+          items:
+            type: number
+        y:
+          type: array
+          minItems: 1
+          items:
+            type: number
+        t:
+          type: array
+          items:
+            type: number
+        pen_up:
+          type: boolean
+    RecognitionRequest:
+      type: object
+      required: [strokes]
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          default: en-US
+        use_lm:
+          type: boolean
+          default: false
+        nbest:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 5
+        strokes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Stroke"
+    WeightOverrides:
+      type: object
+      additionalProperties: false
+      properties:
+        gap_weight:
+          type: number
+        overlap_penalty:
+          type: number
+        anchor_penalty:
+          type: number
+        internal_gap_penalty:
+          type: number
+    SegmentationRequest:
+      type: object
+      required: [strokes]
+      additionalProperties: false
+      properties:
+        language:
+          type: string
+          default: en-US
+        use_lm:
+          type: boolean
+          default: false
+        nbest:
+          type: integer
+          minimum: 0
+          maximum: 10
+          default: 5
+        target:
+          type: string
+        weights:
+          $ref: "#/components/schemas/WeightOverrides"
+        strokes:
+          type: array
+          minItems: 1
+          items:
+            $ref: "#/components/schemas/Stroke"
+    Candidate:
+      type: object
+      required: [text, score]
+      properties:
+        text:
+          type: string
+        score:
+          type: number
+    Recognition:
+      type: object
+      required: [text, score, candidates, blank, num_frames, has_lm]
+      properties:
+        text:
+          type: string
+        score:
+          type: number
+        candidates:
+          type: array
+          items:
+            $ref: "#/components/schemas/Candidate"
+        blank:
+          type: integer
+        num_frames:
+          type: integer
+        has_lm:
+          type: boolean
+    RecognitionData:
+      allOf:
+        - $ref: "#/components/schemas/Recognition"
+        - type: object
+          required: [language, elapsed_ms]
+          properties:
+            language:
+              type: string
+            elapsed_ms:
+              type: number
+    CurveSource:
+      type: object
+      required: [frame_index, stroke_index, pen_up]
+      properties:
+        frame_index:
+          type: integer
+        stroke_index:
+          type: integer
+          nullable: true
+        pen_up:
+          type: boolean
+        bridge_from:
+          type: integer
+        bridge_to:
+          type: integer
+    FrameToken:
+      type: object
+      required: [frame_index, top_class, top_char, top_prob, blank_prob, is_blank]
+      properties:
+        frame_index:
+          type: integer
+        top_class:
+          type: integer
+        top_char:
+          type: string
+        top_prob:
+          type: number
+        blank_prob:
+          type: number
+        is_blank:
+          type: boolean
+    Alignment:
+      type: object
+      required: [char, class_index, start_frame, end_frame, peak_frame, score, source]
+      properties:
+        char:
+          type: string
+        class_index:
+          type: integer
+        start_frame:
+          type: integer
+        end_frame:
+          type: integer
+        peak_frame:
+          type: integer
+        score:
+          type: number
+        source:
+          $ref: "#/components/schemas/CurveSource"
+    Group:
+      type: object
+      required: [char, stroke_indices, anchor_frame, bbox]
+      properties:
+        char:
+          type: string
+        stroke_indices:
+          type: array
+          items:
+            type: integer
+        anchor_frame:
+          type: integer
+        bbox:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: number
+    Segmentation:
+      type: object
+      required: [frame_sources, frame_tokens, alignments, groups_hybrid, groups_midpoint]
+      properties:
+        frame_sources:
+          type: array
+          items:
+            $ref: "#/components/schemas/CurveSource"
+        frame_tokens:
+          type: array
+          items:
+            $ref: "#/components/schemas/FrameToken"
+        alignments:
+          type: array
+          items:
+            $ref: "#/components/schemas/Alignment"
+        alignment_warning:
+          type: string
+        groups_hybrid:
+          type: array
+          items:
+            $ref: "#/components/schemas/Group"
+        groups_midpoint:
+          type: array
+          items:
+            $ref: "#/components/schemas/Group"
+        grouping_warning:
+          type: string
+    SegmentationData:
+      type: object
+      required: [language, recognition, segmentation, elapsed_ms]
+      properties:
+        language:
+          type: string
+        recognition:
+          $ref: "#/components/schemas/Recognition"
+        segmentation:
+          $ref: "#/components/schemas/Segmentation"
+        elapsed_ms:
+          type: number
+    Endpoint:
+      type: object
+      required: [method, path, description]
+      properties:
+        method:
+          type: string
+        path:
+          type: string
+        description:
+          type: string
+    DiscoveryData:
+      type: object
+      required: [service, description, api_version, endpoints]
+      properties:
+        service:
+          type: string
+          enum: [zimo]
+        description:
+          type: string
+        api_version:
+          type: string
+          enum: [v1]
+        endpoints:
+          type: array
+          items:
+            $ref: "#/components/schemas/Endpoint"
+    HealthData:
+      type: object
+      required: [status, api_version]
+      properties:
+        status:
+          type: string
+          enum: [ok]
+        api_version:
+          type: string
+          enum: [v1]
+    LanguageData:
+      type: object
+      required: [languages]
+      properties:
+        languages:
+          type: array
+          items:
+            type: string
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+    ErrorEnvelope:
+      type: object
+      required: [ok, error]
+      properties:
+        ok:
+          type: boolean
+          enum: [false]
+        error:
+          $ref: "#/components/schemas/Error"
+    RecognitionEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: "#/components/schemas/RecognitionData"
+    SegmentationEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: "#/components/schemas/SegmentationData"
+    DiscoveryEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: "#/components/schemas/DiscoveryData"
+    HealthEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: "#/components/schemas/HealthData"
+    LanguageEnvelope:
+      type: object
+      required: [ok, data]
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        data:
+          $ref: "#/components/schemas/LanguageData"

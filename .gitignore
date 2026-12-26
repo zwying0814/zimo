@@ -1,0 +1,6 @@
+/models/*
+!/models/.gitkeep
+/bin/
+/zimo
+.DS_Store
+/testdata/
