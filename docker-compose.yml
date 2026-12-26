@@ -1,0 +1,23 @@
+services:
+  zimo:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: zimo:local
+    container_name: zimo
+    restart: unless-stopped
+    ports:
+      - "${ZIMO_PORT:-8765}:8765"
+    volumes:
+      - ./models:/app/models:ro
+    healthcheck:
+      test:
+        - CMD
+        - /app/zimo
+        - healthcheck
+        - --url
+        - http://127.0.0.1:8765/api/v1/languages
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s

@@ -30,6 +30,9 @@ func main() {
 }
 
 func run() error {
+	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
+		return runHealthcheck(os.Args[2:])
+	}
 	listenAddress := flag.String("listen", envOrDefault("ZIMO_LISTEN", defaultListenAddress),
 		"HTTP listen address")
 	modelsDir := flag.String("models", envOrDefault("ZIMO_MODELS_DIR", defaultModelsDir),

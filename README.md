@@ -54,6 +54,85 @@ bin/zimo --listen 0.0.0.0:8765 --models ./models
 从而在 Git 中保留目录结构。离线部署时可把已有实例的完整 `models/` 内容复制到部署
 目录。
 
+## Docker 一键部署
+
+需要 Docker 和 Docker Compose，并先把完整的模型文件放入当前目录的 `models/`。
+镜像使用 `scratch` 作为运行环境，只包含静态编译的 Linux 二进制 `/app/zimo`
+和空的 `/app/models` 挂载点；不包含 shell、包管理器、`curl`、`wget` 或模型文件。
+
+```bash
+docker compose up -d --build
+docker compose ps
+curl http://127.0.0.1:8765/api/v1/languages
+```
+
+容器通过只读卷挂载读取宿主机模型：
+
+```text
+./models -> /app/models (ro)
+```
+
+模型不会进入构建上下文或镜像。容器以非 root 用户（UID/GID `65532`）运行，因此
+宿主机模型文件需要对该用户可读。修改宿主机端口时可以使用：
+
+```bash
+ZIMO_PORT=9000 docker compose up -d --build
+```
+
+常用运维命令：
+
+```bash
+docker compose logs -f --tail=200 zimo
+docker compose down
+```
+
+也可以直接使用 Docker：
+
+```bash
+docker build -t zimo:local .
+docker run -d --name zimo --restart unless-stopped \
+  -p 8765:8765 \
+  -v "$PWD/models:/app/models:ro" \
+  zimo:local
+```
+
+镜像健康检查由二进制自身执行 `zimo healthcheck` 访问
+`/api/v1/languages`，该接口能确认服务进程和本地模型索引均可用。
+
+### 自动发布镜像
+
+`.github/workflows/image.yml` 在推送 `v*` tag 时自动构建
+`linux/amd64` 与 `linux/arm64` 多架构镜像并发布到 GHCR：
+
+```text
+ghcr.io/zwying0814/zimo:<version>
+ghcr.io/zwying0814/zimo:latest
+```
+
+发布新版本时先提交代码，再创建并推送 tag：
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+也可以在 GitHub Actions 页面手动运行 `Image` 工作流，此时发布
+`ghcr.io/zwying0814/zimo:edge`。工作流使用自带的 `GITHUB_TOKEN`，
+无需额外配置镜像仓库密钥。
+
+发布后的镜像可以直接拉取并在服务器上挂载已有模型：
+
+```bash
+docker pull ghcr.io/zwying0814/zimo:0.1.0
+docker run -d --name zimo --restart unless-stopped \
+  -p 8765:8765 \
+  -v "$PWD/models:/app/models:ro" \
+  ghcr.io/zwying0814/zimo:0.1.0
+```
+
+GitHub Packages 默认是私有包。修改为 Public 后可以匿名拉取；保持私有则需要在
+服务器上执行 `docker login ghcr.io`，使用具备 `read:packages` 权限的凭证。
+
 ## REST API
 
 所有响应使用统一 JSON 包装：
