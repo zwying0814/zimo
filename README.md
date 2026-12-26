@@ -3,6 +3,8 @@
 Zimo 是一个只通过 RESTful JSON API 对外提供能力的手写识别与字符分割引擎。
 分割接口包含识别步骤，会返回本次识别结果以及基于整笔划分的字符分组。
 
+> 当前暂不提供模型文件。如需相关模型，请通过 zwying0814@gmail.com 邮件联系或交流。
+
 ## 架构
 
 ```text
@@ -46,13 +48,21 @@ bin/zimo --listen 0.0.0.0:8765 --models ./models
 
 ## 模型目录
 
-模型统一存储在 `models/`。Go 服务不包含网络下载逻辑，只读取本地
-`models/index.json` 和模型文件；缺少索引或模型文件时请求返回
+模型默认存放在 `models/`，也可以通过 `--models` 或 `ZIMO_MODELS_DIR` 指定其他目录。
+该目录需要包含以下内容：
+
+- `index.json`：支持的语言及每种语言对应模型文件的索引。
+- 模型文件：按内容哈希（SHA-1）命名的 RecoSpec、TFLite 以及可选的 FST 等文件。
+
+Zimo 只读取本地模型，不会自动下载，也不会在模型缺失时尝试补齐。Core 首次使用某个
+语言时，会从模型目录加载所需文件并校验 SHA-1 哈希，之后在进程内复用已加载的模型。
+如果缺少 `index.json`、所需模型文件，或文件哈希不匹配，请求会返回
 `503 model_unavailable`。
 
-`.gitignore` 忽略 `models/` 下的模型和索引，只允许提交空的 `models/keep`，
-从而在 Git 中保留目录结构。离线部署时可把已有实例的完整 `models/` 内容复制到部署
-目录。
+`.gitignore` 忽略 `models/` 下除 `models/.gitkeep` 之外的全部内容，因此模型文件和
+索引不会提交到 Git，仓库中只保留空目录占位文件。部署前需要自行准备完整的
+`models/` 目录：可以从已有实例复制，或者通过 zwying0814@gmail.com 邮件联系获取。
+复制时请保持 `index.json` 与模型文件的相对位置不变。
 
 ## Docker 一键部署
 
