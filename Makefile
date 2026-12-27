@@ -1,19 +1,19 @@
 .PHONY: build run test vet docker-build docker-up docker-down docker-logs
 
 build:
-	go build -trimpath -o bin/zimo ./cmd/zimo
+	cd apps/api && go build -trimpath -o ../../bin/zimo ./cmd/zimo
 
 run:
-	go run ./cmd/zimo
+	cd apps/api && go run ./cmd/zimo
 
 test:
-	go test ./...
+	cd apps/api && go test ./...
 
 vet:
-	go vet ./...
+	cd apps/api && go vet ./...
 
 docker-build:
-	docker build -t zimo:local .
+	docker build -f apps/api/Dockerfile -t zimo:local .
 
 docker-up:
 	docker compose up -d --build

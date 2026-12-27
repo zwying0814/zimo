@@ -1,6 +1,9 @@
-/models/*
-!/models/.gitkeep
+/apps/api/models/*
+!/apps/api/models/.gitkeep
 /bin/
-/zimo
 .DS_Store
-/testdata/
+testdata/
+node_modules/
+dist/
+apps/api/tmp/
+apps/api/.env

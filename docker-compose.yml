@@ -2,14 +2,17 @@ services:
   zimo:
     build:
       context: .
-      dockerfile: Dockerfile
+      dockerfile: apps/api/Dockerfile
     image: zimo:local
     container_name: zimo
     restart: unless-stopped
     ports:
       - "${ZIMO_PORT:-8765}:8765"
     volumes:
-      - ./models:/app/models:ro
+      - ./apps/api/models:/app/models:ro
+    env_file:
+      - path: ./apps/api/.env
+        required: false
     healthcheck:
       test:
         - CMD

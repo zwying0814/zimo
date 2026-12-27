@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"zimo/internal/core"
 )
 
@@ -88,36 +89,49 @@ type segmentationData struct {
 	ElapsedMS    float64                `json:"elapsed_ms"`
 }
 
-func NewHandler(engine *core.Engine, logger *slog.Logger) http.Handler {
+func NewHandler(engine *core.Engine, logger *slog.Logger) *gin.Engine {
 	if logger == nil {
 		logger = slog.Default()
 	}
 	server := &Server{engine: engine, logger: logger}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/api/v1", method(http.MethodGet, server.handleRoot))
-	mux.HandleFunc("/api/v1/health", method(http.MethodGet, server.handleHealth))
-	mux.HandleFunc("/api/v1/languages", method(http.MethodGet, server.handleLanguages))
-	mux.HandleFunc("/api/v1/recognitions", method(http.MethodPost, server.handleRecognition))
-	mux.HandleFunc("/api/v1/segmentations", method(http.MethodPost, server.handleSegmentation))
-	mux.HandleFunc("/", server.handleNotFound)
-	return withHeaders(mux)
+	router := gin.New()
+	router.HandleMethodNotAllowed = true
+	router.Use(gin.Logger(), gin.Recovery(), server.withHeaders())
+	router.GET("/api/v1", gin.WrapF(server.handleRoot))
+	router.GET("/api/v1/health", gin.WrapF(server.handleHealth))
+	router.GET("/api/v1/languages", gin.WrapF(server.handleLanguages))
+	router.Handle(http.MethodPost, "/api/v1/recognitions", gin.WrapF(server.handleRecognition))
+	router.Handle(http.MethodPost, "/api/v1/segmentations", gin.WrapF(server.handleSegmentation))
+	router.NoMethod(gin.WrapH(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		path := request.URL.Path
+		expected := http.MethodGet
+		if path == "/api/v1/recognitions" || path == "/api/v1/segmentations" {
+			expected = http.MethodPost
+		}
+		writer.Header().Set("Allow", expected)
+		writeError(writer, http.StatusMethodNotAllowed, "method_not_allowed",
+			fmt.Sprintf("method %s is not allowed; use %s", request.Method, expected))
+	})))
+	router.NoRoute(gin.WrapF(server.handleNotFound))
+	return router
 }
 
-func withHeaders(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
-		headers := writer.Header()
+func (s *Server) withHeaders() gin.HandlerFunc {
+	return func(ctx *gin.Context) {
+		headers := ctx.Writer.Header()
 		headers.Set("X-Zimo-API-Version", Version)
 		headers.Set("Access-Control-Allow-Origin", "*")
 		headers.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		headers.Set("Access-Control-Allow-Headers", "Content-Type, Accept")
 		headers.Set("Access-Control-Expose-Headers", "X-Zimo-API-Version")
 		headers.Set("Access-Control-Max-Age", "600")
-		if request.Method == http.MethodOptions {
-			writer.WriteHeader(http.StatusNoContent)
+		if ctx.Request.Method == http.MethodOptions {
+			ctx.Status(http.StatusNoContent)
+			ctx.Abort()
 			return
 		}
-		next.ServeHTTP(writer, request)
-	})
+		ctx.Next()
+	}
 }
 
 func method(expected string, handler http.HandlerFunc) http.HandlerFunc {

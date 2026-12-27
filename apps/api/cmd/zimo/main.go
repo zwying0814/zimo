@@ -10,9 +10,11 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"zimo/internal/api"
 	"zimo/internal/core"
 )
@@ -33,6 +35,7 @@ func run() error {
 	if len(os.Args) > 1 && os.Args[1] == "healthcheck" {
 		return runHealthcheck(os.Args[2:])
 	}
+	gin.SetMode(gin.ReleaseMode)
 	listenAddress := flag.String("listen", envOrDefault("ZIMO_LISTEN", defaultListenAddress),
 		"HTTP listen address")
 	modelsDir := flag.String("models", envOrDefault("ZIMO_MODELS_DIR", defaultModelsDir),
@@ -46,7 +49,8 @@ func run() error {
 		Level: slog.LevelInfo,
 	}))
 	engine, err := core.New(core.Config{
-		ModelsDir: *modelsDir,
+		ModelsDir:        *modelsDir,
+		AllowedLanguages: configuredLanguages(os.Getenv("ZIMO_LANGUAGES")),
 	})
 	if err != nil {
 		return err
@@ -55,8 +59,9 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", *listenAddress, err)
 	}
+	router := api.NewHandler(engine, logger)
 	httpServer := &http.Server{
-		Handler:           api.NewHandler(engine, logger),
+		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
 		IdleTimeout:       2 * time.Minute,
 		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
@@ -92,4 +97,17 @@ func envOrDefault(name, fallback string) string {
 		return value
 	}
 	return fallback
+}
+
+func configuredLanguages(value string) []string {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	var languages []string
+	for _, language := range strings.Split(value, ",") {
+		if language = strings.TrimSpace(language); language != "" {
+			languages = append(languages, language)
+		}
+	}
+	return languages
 }

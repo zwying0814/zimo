@@ -1,0 +1,12 @@
+{
+  "name": "zimo",
+  "private": true,
+  "packageManager": "pnpm@12.23.0",
+  "scripts": {
+    "dev": "pnpm --filter @zimo/web dev",
+    "build": "pnpm --filter @zimo/web build",
+    "build:api": "pnpm --dir apps/api build",
+    "test:api": "pnpm --dir apps/api test",
+    "vet:api": "pnpm --dir apps/api vet"
+  }
+}

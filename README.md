@@ -9,32 +9,54 @@ Zimo 是一个只通过 RESTful JSON API 对外提供能力的手写识别与字
 
 ```text
 zimo/
-├── cmd/zimo/          # 唯一入口：启动 HTTP 服务
-├── internal/api/      # API 层：路由、JSON 契约、状态码、CORS
-├── internal/core/     # Core 层：引擎门面、模型管理、识别与分割算法
-├── models/            # 运行时模型目录，模型文件由 Git 忽略
-└── docs/openapi.yaml  # OpenAPI 3 接口契约
+├── apps/
+│   ├── api/           # Go REST API 服务与模型目录
+│   │   ├── cmd/zimo/  # 服务入口
+│   │   ├── internal/  # API 与识别引擎
+│   │   └── docs/      # OpenAPI 3 接口契约
+│   └── web/           # Rsbuild + React + TypeScript 前端
+├── package.json       # pnpm 工作区根配置
+└── pnpm-workspace.yaml
 ```
 
-依赖方向固定为 `cmd -> api -> core`。Core 位于 `internal/core`，外部 Go 程序无法直接
-导入；程序也不提供网页、识别 CLI、样例接口或旧版接口。其他平台只能通过 REST API
-调用引擎。
+依赖方向固定为 `apps/api/cmd -> apps/api/internal/api -> apps/api/internal/core`。
+前端位于 `apps/web`，使用 Rsbuild、React 和 TypeScript 实现手写识别与切分面板。
+
+## 开发
+
+需要 pnpm 12 或更高版本、Go 1.26 或更高版本。Air 已列为 Go tool，无需单独安装。
+
+```bash
+pnpm install
+pnpm dev
+```
+
+`pnpm dev` 会同时启动 Rsbuild 前端和 Air 监听的 Gin API；前端 `/api` 请求代理到本机 `127.0.0.1:8765`。API 服务也可单独启动：
+
+```bash
+pnpm --filter @zimo/api dev
+```
+
+在 `apps/api/.env` 配置 `ZIMO_LANGUAGES`，可从 `apps/api/.env.example` 复制后修改。用逗号分隔启用语言，例如 `en-US,zh-Hani`。Air 本地开发和 Compose 都读取该配置；未设置时默认只开放 `en-US`。
 
 ## 启动
 
-需要 Go 1.23 或更高版本。
+需要 Go 1.26 或更高版本。
 
 ```bash
+cd apps/api
 go run ./cmd/zimo
 ```
 
-默认监听 `127.0.0.1:8765`，模型目录为当前工作目录下的 `models`。本机访问地址为
+默认监听 `127.0.0.1:8765`，模型目录为当前 API 工作目录下的 `models`。本机访问地址为
 `http://127.0.0.1:8765/api/v1`。
 
 ```bash
-go build -trimpath -o bin/zimo ./cmd/zimo
-bin/zimo --listen 0.0.0.0:8765 --models ./models
+go build -trimpath -o ../../bin/zimo ./cmd/zimo
+../../bin/zimo --listen 0.0.0.0:8765 --models ./models
 ```
+
+以上命令均在 `apps/api` 目录内执行。
 
 可用参数：
 
@@ -42,13 +64,14 @@ bin/zimo --listen 0.0.0.0:8765 --models ./models
 | --- | --- | --- | --- |
 | `--listen` | `ZIMO_LISTEN` | `127.0.0.1:8765` | HTTP 监听地址 |
 | `--models` | `ZIMO_MODELS_DIR` | `models` | 模型存储目录 |
+| — | `ZIMO_LANGUAGES` | `en-US`（开发与 Compose） | 限制 API 可用的语言标签，逗号分隔 |
 
 命令行参数优先于环境变量。`--listen 0.0.0.0:8765` 会允许其他主机访问；服务本身
 不包含鉴权，公网部署时应在反向代理层配置 TLS 和访问控制。
 
 ## 模型目录
 
-模型默认存放在 `models/`，也可以通过 `--models` 或 `ZIMO_MODELS_DIR` 指定其他目录。
+模型默认存放在 `apps/api/models/`，也可以通过 `--models` 或 `ZIMO_MODELS_DIR` 指定其他目录。
 该目录需要包含以下内容：
 
 - `index.json`：支持的语言及每种语言对应模型文件的索引。
@@ -59,14 +82,14 @@ Zimo 只读取本地模型，不会自动下载，也不会在模型缺失时尝
 如果缺少 `index.json`、所需模型文件，或文件哈希不匹配，请求会返回
 `503 model_unavailable`。
 
-`.gitignore` 忽略 `models/` 下除 `models/.gitkeep` 之外的全部内容，因此模型文件和
+`.gitignore` 忽略 `apps/api/models/` 下除 `.gitkeep` 之外的全部内容，因此模型文件和
 索引不会提交到 Git，仓库中只保留空目录占位文件。部署前需要自行准备完整的
-`models/` 目录：可以从已有实例复制，或者通过 zwying0814@gmail.com 邮件联系获取。
+`apps/api/models/` 目录：可以从已有实例复制，或者通过 zwying0814@gmail.com 邮件联系获取。
 复制时请保持 `index.json` 与模型文件的相对位置不变。
 
 ## Docker 一键部署
 
-需要 Docker 和 Docker Compose，并先把完整的模型文件放入当前目录的 `models/`。
+需要 Docker 和 Docker Compose，并先把完整的模型文件放入 `apps/api/models/`。
 镜像使用 `scratch` 作为运行环境，只包含静态编译的 Linux 二进制 `/app/zimo`
 和空的 `/app/models` 挂载点；不包含 shell、包管理器、`curl`、`wget` 或模型文件。
 
@@ -79,7 +102,7 @@ curl http://127.0.0.1:8765/api/v1/languages
 容器通过只读卷挂载读取宿主机模型：
 
 ```text
-./models -> /app/models (ro)
+./apps/api/models -> /app/models (ro)
 ```
 
 模型不会进入构建上下文或镜像。容器以非 root 用户（UID/GID `65532`）运行，因此
@@ -102,7 +125,7 @@ docker compose down
 docker build -t zimo:local .
 docker run -d --name zimo --restart unless-stopped \
   -p 8765:8765 \
-  -v "$PWD/models:/app/models:ro" \
+  -v "$PWD/apps/api/models:/app/models:ro" \
   zimo:local
 ```
 
@@ -136,7 +159,7 @@ git push origin v0.1.0
 docker pull ghcr.io/zwying0814/zimo:0.1.0
 docker run -d --name zimo --restart unless-stopped \
   -p 8765:8765 \
-  -v "$PWD/models:/app/models:ro" \
+  -v "$PWD/apps/api/models:/app/models:ro" \
   ghcr.io/zwying0814/zimo:0.1.0
 ```
 
@@ -292,19 +315,20 @@ CTC 对齐和两种整笔分组：
 ## 验证
 
 ```bash
-make test
-make vet
-make build
+pnpm --filter @zimo/api test
+pnpm --filter @zimo/api vet
+pnpm --filter @zimo/api build
 ```
 
 项目没有 CGO 依赖，可以构建为不同平台的可执行文件：
 
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o bin/zimo-linux-amd64 ./cmd/zimo
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o bin/zimo-windows-amd64.exe ./cmd/zimo
+cd apps/api
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -o ../../bin/zimo-linux-amd64 ./cmd/zimo
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -o ../../bin/zimo-windows-amd64.exe ./cmd/zimo
 ```
 
-部署时只需分发对应平台的可执行文件和按需提供 `models/` 目录。
+部署时只需分发对应平台的可执行文件和按需提供 `apps/api/models/` 目录。
 
 本地模型和 `testdata/` 测试语料均不提交到 Git；依赖这些文件的测试在文件不存在时会
 自动跳过。

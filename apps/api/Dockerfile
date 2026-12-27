@@ -1,13 +1,14 @@
-FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
 
 WORKDIR /src
 
-COPY go.mod ./
-COPY cmd ./cmd
-COPY internal ./internal
+COPY apps/api/go.mod apps/api/go.sum ./
+RUN go mod download
+COPY apps/api/cmd ./cmd
+COPY apps/api/internal ./internal
 
 RUN mkdir -p /out/models \
     && CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \

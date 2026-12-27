@@ -97,6 +97,33 @@ func (s *Store) Languages() ([]string, error) {
 	return languages, nil
 }
 
+func (s *Store) FilteredLanguages(allowed []string) ([]string, error) {
+	languages, err := s.Languages()
+	if err != nil {
+		return nil, err
+	}
+	if len(allowed) == 0 {
+		return languages, nil
+	}
+	index, err := s.Index()
+	if err != nil {
+		return nil, err
+	}
+	enabled := make(map[string]struct{}, len(allowed))
+	for _, tag := range allowed {
+		if canonical, ok := ResolveLanguage(index, tag); ok {
+			enabled[canonical] = struct{}{}
+		}
+	}
+	filtered := make([]string, 0, len(enabled))
+	for _, tag := range languages {
+		if _, ok := enabled[tag]; ok {
+			filtered = append(filtered, tag)
+		}
+	}
+	return filtered, nil
+}
+
 func findTag(index *Index, tag string) (string, bool) {
 	return ResolveLanguage(index, tag)
 }

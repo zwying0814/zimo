@@ -40,7 +40,8 @@ func DefaultGroupWeights() GroupWeights {
 }
 
 type Config struct {
-	ModelsDir string
+	ModelsDir        string
+	AllowedLanguages []string
 }
 
 type RecognitionRequest struct {
@@ -78,7 +79,8 @@ type SegmentationResult struct {
 }
 
 type Engine struct {
-	models *store.Store
+	models           *store.Store
+	allowedLanguages []string
 
 	mu          sync.Mutex
 	recognizers map[engineKey]*recognizer.Recognizer
@@ -95,8 +97,9 @@ func New(config Config) (*Engine, error) {
 		return nil, err
 	}
 	return &Engine{
-		models:      models,
-		recognizers: make(map[engineKey]*recognizer.Recognizer),
+		models:           models,
+		allowedLanguages: append([]string(nil), config.AllowedLanguages...),
+		recognizers:      make(map[engineKey]*recognizer.Recognizer),
 	}, nil
 }
 
@@ -105,7 +108,7 @@ func (e *Engine) ModelsDir() string {
 }
 
 func (e *Engine) Languages(ctx context.Context) ([]string, error) {
-	languages, err := e.models.Languages()
+	languages, err := e.models.FilteredLanguages(e.allowedLanguages)
 	if err != nil {
 		return nil, fmt.Errorf("%w: model index is unavailable in %s: %v",
 			ErrModelUnavailable, e.models.Dir, err)
@@ -199,6 +202,19 @@ func (e *Engine) engineFor(
 	canonical, ok := store.ResolveLanguage(index, language)
 	if !ok {
 		return nil, "", fmt.Errorf("%w: %s", ErrUnsupportedLanguage, language)
+	}
+	if len(e.allowedLanguages) > 0 {
+		enabled := false
+		for _, tag := range e.allowedLanguages {
+			configured, exists := store.ResolveLanguage(index, tag)
+			if exists && configured == canonical {
+				enabled = true
+				break
+			}
+		}
+		if !enabled {
+			return nil, "", fmt.Errorf("%w: %s is disabled by server configuration", ErrUnsupportedLanguage, language)
+		}
 	}
 	artifacts := index.Languages[canonical]
 	if artifacts.FST == "" {

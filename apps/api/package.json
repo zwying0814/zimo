@@ -1,0 +1,11 @@
+{
+  "name": "@zimo/api",
+  "private": true,
+  "scripts": {
+    "build": "go build -trimpath -o ../../bin/zimo ./cmd/zimo",
+    "run": "go run ./cmd/zimo",
+    "dev": "go tool air -c .air.toml",
+    "test": "go test ./...",
+    "vet": "go vet ./..."
+  }
+}

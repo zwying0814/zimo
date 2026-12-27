@@ -3,5 +3,7 @@
 .DS_Store
 bin
 zimo
-models
+apps/web
+node_modules
+apps/api/testdata
 testdata

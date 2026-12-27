@@ -76,3 +76,54 @@ func TestReadArtifactAndChecksum(t *testing.T) {
 		t.Fatalf("corrupt error = %v", err)
 	}
 }
+
+func TestFilteredLanguages(t *testing.T) {
+	dir := t.TempDir()
+	index := Index{
+		Files: map[string]FileInfo{},
+		Languages: map[string]Artifacts{
+			"en-US":   {},
+			"zh-Hani": {},
+			"fr-FR":   {},
+		},
+	}
+	data, err := json.Marshal(index)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	modelStore, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	languages, err := modelStore.FilteredLanguages([]string{"zh-Hani", "en-us", "missing"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"en-US", "zh-Hani"}; !equalStrings(languages, want) {
+		t.Fatalf("FilteredLanguages() = %v, want %v", languages, want)
+	}
+
+	languages, err = modelStore.FilteredLanguages(nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"en-US", "fr-FR", "zh-Hani"}; !equalStrings(languages, want) {
+		t.Fatalf("FilteredLanguages(nil) = %v, want %v", languages, want)
+	}
+}
+
+func equalStrings(left, right []string) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	for index := range left {
+		if left[index] != right[index] {
+			return false
+		}
+	}
+	return true
+}
