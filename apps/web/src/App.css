@@ -18,7 +18,7 @@
 }
 
 body {
-  min-width: 360px;
+  min-width: 320px;
   min-height: 100vh;
   margin: 0;
   background:
@@ -671,7 +671,8 @@ td strong {
   }
 
   .canvas-frame canvas {
-    height: 250px;
+    height: auto;
+    aspect-ratio: 1;
   }
 }
 
@@ -682,6 +683,17 @@ td strong {
 
   .page-header h1 {
     font-size: 17px;
+  }
+
+  .page-header {
+    gap: 9px;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    border-radius: 11px;
   }
 
   .connection-pill {
@@ -712,6 +724,33 @@ td strong {
 
   .button-primary {
     padding: 0 10px;
+  }
+
+  .toolbar .button {
+    min-height: 40px;
+  }
+
+  .canvas-frame {
+    background-size: 32px 32px;
+  }
+
+  .canvas-placeholder {
+    flex-direction: column;
+    gap: 7px;
+    padding: 16px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .status-bar {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .status-bar > span:first-child {
+    align-items: flex-start;
+    line-height: 1.5;
   }
 
   .weight-control {

@@ -433,7 +433,7 @@ function App() {
       </header>
 
       <p className="page-intro">
-        在画布写下多个字符，观察识别结果、整笔分组与 CTC 帧对齐。
+        在画布写下多个字符，支持同一字符分笔叠写；观察识别结果、整笔分组与 CTC 帧对齐。
       </p>
 
       <section className="card writing-card">
@@ -497,7 +497,7 @@ function App() {
               <span className="placeholder-icon">
                 <Sparkles size={17} />
               </span>
-              <span>从这里开始书写</span>
+              <span>从这里开始书写，可分笔叠写</span>
             </div>
           )}
         </div>

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "rsbuild build",
-    "dev": "concurrently -k -n api,web -c yellow,cyan \"pnpm --filter @zimo/api dev\" \"rsbuild dev\"",
+    "dev": "concurrently -k -n api,web -c yellow,cyan \"pnpm --filter @zimo/api dev\" \"rsbuild dev --host\"",
     "preview": "rsbuild preview"
   },
   "dependencies": {
