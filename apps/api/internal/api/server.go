@@ -10,6 +10,9 @@ import (
 	"log/slog"
 	"mime"
 	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -89,7 +92,7 @@ type segmentationData struct {
 	ElapsedMS    float64                `json:"elapsed_ms"`
 }
 
-func NewHandler(engine *core.Engine, logger *slog.Logger) *gin.Engine {
+func NewHandler(engine *core.Engine, logger *slog.Logger, webRoot ...string) *gin.Engine {
 	if logger == nil {
 		logger = slog.Default()
 	}
@@ -102,6 +105,24 @@ func NewHandler(engine *core.Engine, logger *slog.Logger) *gin.Engine {
 	router.GET("/api/v1/languages", gin.WrapF(server.handleLanguages))
 	router.Handle(http.MethodPost, "/api/v1/recognitions", gin.WrapF(server.handleRecognition))
 	router.Handle(http.MethodPost, "/api/v1/segmentations", gin.WrapF(server.handleSegmentation))
+	if len(webRoot) > 0 && webRoot[0] != "" {
+		root := webRoot[0]
+		router.GET("/", func(ctx *gin.Context) {
+			serveWebFile(ctx, root, "index.html")
+		})
+		router.GET("/docs", func(ctx *gin.Context) {
+			ctx.Redirect(http.StatusMovedPermanently, "/docs/")
+		})
+		router.GET("/docs/*path", func(ctx *gin.Context) {
+			serveWebFile(ctx, root, "docs/"+strings.TrimPrefix(ctx.Param("path"), "/"))
+		})
+		router.GET("/static/*path", func(ctx *gin.Context) {
+			serveWebFile(ctx, root, "static/"+strings.TrimPrefix(ctx.Param("path"), "/"))
+		})
+		router.GET("/favicon.ico", func(ctx *gin.Context) {
+			serveWebFile(ctx, root, "favicon.ico")
+		})
+	}
 	router.NoMethod(gin.WrapH(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		path := request.URL.Path
 		expected := http.MethodGet
@@ -114,6 +135,21 @@ func NewHandler(engine *core.Engine, logger *slog.Logger) *gin.Engine {
 	})))
 	router.NoRoute(gin.WrapF(server.handleNotFound))
 	return router
+}
+
+func serveWebFile(ctx *gin.Context, root, relativePath string) {
+	cleanPath := filepath.Clean(filepath.FromSlash(relativePath))
+	if cleanPath == "." || filepath.IsAbs(cleanPath) || cleanPath == ".." ||
+		strings.HasPrefix(cleanPath, ".."+string(filepath.Separator)) {
+		ctx.Status(http.StatusNotFound)
+		return
+	}
+	filePath := filepath.Join(root, cleanPath)
+	if info, err := os.Stat(filePath); err != nil || info.IsDir() {
+		ctx.Status(http.StatusNotFound)
+		return
+	}
+	ctx.File(filePath)
 }
 
 func (s *Server) withHeaders() gin.HandlerFunc {

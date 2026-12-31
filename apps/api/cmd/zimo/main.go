@@ -59,7 +59,8 @@ func run() error {
 	if err != nil {
 		return fmt.Errorf("listen on %s: %w", *listenAddress, err)
 	}
-	router := api.NewHandler(engine, logger)
+	webRoot := envOrDefault("ZIMO_WEB_DIR", "web")
+	router := api.NewHandler(engine, logger, webRoot)
 	httpServer := &http.Server{
 		Handler:           router,
 		ReadHeaderTimeout: 10 * time.Second,
@@ -73,6 +74,7 @@ func run() error {
 	logger.Info("zimo REST API started",
 		"listen", listener.Addr().String(),
 		"models", engine.ModelsDir(),
+		"web", webRoot,
 		"api", "http://"+listener.Addr().String()+"/api/v1",
 	)
 

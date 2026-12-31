@@ -90,14 +90,18 @@ Zimo 只读取本地模型，不会自动下载，也不会在模型缺失时尝
 ## Docker 一键部署
 
 需要 Docker 和 Docker Compose，并先把完整的模型文件放入 `apps/api/models/`。
-镜像使用 `scratch` 作为运行环境，只包含静态编译的 Linux 二进制 `/app/zimo`
-和空的 `/app/models` 挂载点；不包含 shell、包管理器、`curl`、`wget` 或模型文件。
+镜像使用多阶段构建：先构建 React 前端，再编译 API，并将静态文件复制到 `/app/web`。
+运行镜像基于 `scratch`，包含静态编译的 Linux 二进制 `/app/zimo`、前端静态文件
+`/app/web` 和空的 `/app/models` 挂载点；不包含 shell、包管理器、`curl`、`wget` 或模型文件。
 
 ```bash
 docker compose up -d --build
 docker compose ps
 curl http://127.0.0.1:8765/api/v1/languages
 ```
+
+部署后访问 `http://127.0.0.1:8765/` 使用手写页面，访问
+`http://127.0.0.1:8765/docs/` 查看 API 文档。前端与 API 共用同一端口。
 
 容器通过只读卷挂载读取宿主机模型：
 

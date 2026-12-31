@@ -145,6 +145,7 @@ function App() {
   const [status, setStatus] = useState('正在连接本地 Zimo API…');
   const [statusIsError, setStatusIsError] = useState(false);
   const [isRunning, setIsRunning] = useState(false);
+  const [showApiDocs, setShowApiDocs] = useState(false);
 
   const updateStrokes = useCallback((nextStrokes: Stroke[]) => {
     strokesRef.current = nextStrokes;
@@ -416,25 +417,96 @@ function App() {
     ]),
   );
 
+  if (showApiDocs) {
+    return (
+      <main className="app-shell docs-shell">
+        <header className="page-header docs-header">
+          <div>
+            <p className="eyebrow">ZIMO · API</p>
+            <h1>API 文档</h1>
+          </div>
+          <button className="button button-quiet" onClick={() => setShowApiDocs(false)}>
+            返回书写台
+          </button>
+        </header>
+        <p className="page-intro">HTTP JSON 接口 · 默认地址：当前站点的 `/api/v1`</p>
+
+        <section className="card docs-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">GET</p><h2>服务信息</h2></div>
+            <code>/api/v1</code>
+          </div>
+          <p>返回服务名称、版本和端点列表。</p>
+          <pre>{`curl ${window.location.origin}/api/v1`}</pre>
+        </section>
+
+        <section className="card docs-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">GET</p><h2>健康检查</h2></div>
+            <code>/api/v1/health</code>
+          </div>
+          <p>检查 API 进程是否可响应。</p>
+          <pre>{`curl ${window.location.origin}/api/v1/health`}</pre>
+        </section>
+
+        <section className="card docs-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">GET</p><h2>可用语言</h2></div>
+            <code>/api/v1/languages</code>
+          </div>
+          <p>返回已安装并可用的语言模型。</p>
+          <pre>{`curl ${window.location.origin}/api/v1/languages`}</pre>
+        </section>
+
+        <section className="card docs-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">POST · application/json</p><h2>手写识别</h2></div>
+            <code>/api/v1/recognitions</code>
+          </div>
+          <p>请求字段：`language` 为语言标签，`strokes` 为笔画数组，`use_lm` 控制语言模型，`nbest` 为候选数量。</p>
+          <pre>{`curl -X POST ${window.location.origin}/api/v1/recognitions \\
+  -H 'Content-Type: application/json' \\
+  -d '{"language":"zh-Hani","use_lm":false,"nbest":5,"strokes":[{"x":[40,80,120],"y":[60,40,70],"t":[0,80,160]}]}'`}</pre>
+        </section>
+
+        <section className="card docs-card">
+          <div className="section-heading">
+            <div><p className="eyebrow">POST · application/json</p><h2>识别与切分</h2></div>
+            <code>/api/v1/segmentations</code>
+          </div>
+          <p>请求字段与识别接口相同，可选 `target` 指定对齐文本，`weights` 调整分组权重。响应包含识别候选、CTC 帧对齐和两种整笔分组结果。</p>
+          <pre>{`curl -X POST ${window.location.origin}/api/v1/segmentations \\
+  -H 'Content-Type: application/json' \\
+  -d '{"language":"zh-Hani","use_lm":false,"nbest":5,"target":"明","strokes":[{"x":[40,80,120],"y":[60,40,70],"t":[0,80,160]}]}'`}</pre>
+        </section>
+
+        <section className="card docs-card">
+          <div className="section-heading"><h2>通用说明</h2></div>
+          <ul>
+            <li>成功响应格式为 `{`{"ok":true,"data":{}}`}`。</li>
+            <li>失败响应提供 `{`{"ok":false,"error":{"code":"...","message":"..."}}`}`。</li>
+            <li>坐标和时间使用数组；每个 stroke 包含等长的 `x`、`y` 和可选 `t`。</li>
+          </ul>
+        </section>
+      </main>
+    );
+  }
+
   return (
     <main className="app-shell">
       <header className="page-header">
-        <div className="brand-mark">
-          <Sparkles size={18} strokeWidth={2.2} />
-        </div>
         <div>
-          <p className="eyebrow">ZIMO · INK LAB</p>
+          <p className="eyebrow">ZIMO</p>
           <h1>手写识别与切分</h1>
         </div>
         <div className="connection-pill">
           <span className={`connection-dot${statusIsError ? ' offline' : ''}`} />
-          {statusIsError ? '服务未连接' : '本地 API'}
+          {statusIsError ? '未连接' : '服务就绪'}
         </div>
+        <button className="docs-link" onClick={() => setShowApiDocs(true)}>API 文档</button>
       </header>
 
-      <p className="page-intro">
-        在画布写下多个字符，支持同一字符分笔叠写；观察识别结果、整笔分组与 CTC 帧对齐。
-      </p>
+      <p className="page-intro">支持连续书写，也可以分笔叠写同一个字。</p>
 
       <section className="card writing-card">
         <div className="toolbar">
@@ -495,9 +567,9 @@ function App() {
           {!strokes.length && (
             <div className="canvas-placeholder">
               <span className="placeholder-icon">
-                <Sparkles size={17} />
+                字
               </span>
-              <span>从这里开始书写，可分笔叠写</span>
+              <span>在这里书写</span>
             </div>
           )}
         </div>

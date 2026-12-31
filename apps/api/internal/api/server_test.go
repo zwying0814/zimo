@@ -60,6 +60,40 @@ func TestRESTOnlySurface(t *testing.T) {
 	}
 }
 
+func TestWebFilesAreServedFromConfiguredRoot(t *testing.T) {
+	webRoot := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(webRoot, "static", "js"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webRoot, "index.html"), []byte("web home"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(webRoot, "static", "js", "app.js"), []byte("web asset"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := core.New(core.Config{ModelsDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(NewHandler(engine, discardLogger(), webRoot))
+	defer server.Close()
+
+	for path, want := range map[string]string{
+		"/":                 "web home",
+		"/static/js/app.js": "web asset",
+	} {
+		response := request(t, http.MethodGet, server.URL+path, "", nil)
+		body, readErr := io.ReadAll(response.Body)
+		response.Body.Close()
+		if readErr != nil {
+			t.Fatal(readErr)
+		}
+		if response.StatusCode != http.StatusOK || string(body) != want {
+			t.Errorf("GET %s status=%d body=%q, want %q", path, response.StatusCode, body, want)
+		}
+	}
+}
+
 func TestJSONValidationAndCORS(t *testing.T) {
 	server := newTestServer(t)
 	defer server.Close()
